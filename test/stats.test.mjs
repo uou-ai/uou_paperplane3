@@ -82,3 +82,7 @@ test('나누어 둔 js 파일은 모두 index.html에 적혀 있다', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const f of fs.readdirSync(new URL('../js/', import.meta.url))) assert.ok(html.includes(`'${f.replace('.js', '')}'`) || html.includes(`js/${f}`), f);
 });
+test('이름을 만들어 붙이는 색(k0, k1…)도 스타일 파일에 모두 있다', () => {
+  const css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  for (const k of [...TYPES.keys(), 'x']) assert.match(css, new RegExp(`\\.k${k}\\{background:#`), `주별 신고 그림의 색 k${k}`);
+});
