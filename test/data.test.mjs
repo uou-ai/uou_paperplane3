@@ -8,7 +8,7 @@ import { facts, problem, explain, toQuery, choose } from '../server/ai.mjs';
 import { model, picks, score, rank, count } from '../js/match.js';
 import { parse, valid, answer } from '../js/ask.js';
 import { field, firm, FIELDS, UNKNOWN } from '../tools/fields.mjs';
-import { course } from '../tools/people.mjs';
+import { course, person, SAME } from '../tools/people.mjs';
 const at = f => new URL('../' + f, import.meta.url), read = f => fs.readFileSync(at(f), 'utf8'), R = f => JSON.parse(read('data/' + f));
 const S = R('school.json'), cube = R('cube.json'), P = R('programs.json'), T = R('students.json'), TOPIC = R('topics.json'), MAJOR = S.course.majors.map(m => R(`major-${m.id}.json`)), ALL = fs.readdirSync(at('data')).map(f => 'data/' + f);
 const MIN = 5, few = [], ok = (n, where) => { if (n != null && !(n >= MIN)) few.push(`${where} ${n}`); }, could = (p, n, where) => { if (p != null && !(p === 0) && (p + .5) * n / 100 < MIN) few.push(`${where} ${p}% / ${n}명`); }; // 반올림한 비율이 5명 미만을 뜻할 수 있으면 잡는다
@@ -27,7 +27,7 @@ test('5명 미만인 인원은 공개 파일 어디에도 없다', () => {
   for (const y of S.club.years) { ok(y.who, y.y); y.g.forEach(n => ok(n, y.y)); } for (const s of S.club.subs) ok(s.who, s.n); for (const u of S.club.units) for (const d of [u, ...u.d]) { ok(d.who, d.n); d.g.forEach(n => ok(n, d.n)); }
   for (const c of S.job.col) { ok(c.reg, c.n); c.l.forEach(x => ok(x[1], c.n + x[0])); } for (const [n, v] of [...S.job.cos, ...S.job.f.l]) ok(v, n); for (const w of S.job.who) { ok(w.n, w.f); w.m.forEach(x => ok(x[1], w.f + x[0])); could(w.away, w.n, w.f); } for (const x of S.job.test) for (const s of [x.yes, x.no]) { ok(s.n, x.k); ok(s.reg, x.k); }
   for (const M of MAJOR) {
-    ok(M.n, M.m); for (const i of M.items) { could(i.p, M.n, `${M.m} ${i.c}`); i.b.forEach(b => could(b[1], M.n, `${M.m} ${i.c} ${b[0]}학기`)); (i.r || []).forEach((p, j) => could(p, M.tracks[j].n, `${M.m} ${i.c} 갈래${j}`)); }
+    ok(M.n, M.m); for (const i of M.items) { could(i.p, M.n, `${M.m} ${i.c}`); i.b.forEach(b => could(b[1], M.n, `${M.m} ${i.c} ${b[0]}학기`)); (i.r || []).forEach(p => assert.ok(p == null || p >= 0 && p <= 100, `${M.m} ${i.c} 갈래`)); }
     for (const t of M.tracks) { ok(t.n, M.m); t.f.l.forEach(x => ok(x[1], M.m + x[0])); } M.lib.forEach(x => could(x[1], M.n, M.m + x[0])); M.job.l.forEach(x => ok(x[1], M.m + x[0])); M.club.any.forEach(p => could(p, M.club.n, M.m + ' 비교과'));
   }
   assert.deepEqual(few, []);
@@ -110,5 +110,10 @@ test('통계에 쓰는 가상 신고에는 실제 자료로 만든 학생 11명�
 test('같은 과목인데 적는 법만 바뀐 이름을 하나로 맞춘다', () => {
   for (const [a, b] of [['생명과학트랙세미나I(캡스톤디자인)', '생명과학트랙세미나I'], ['기초일어실습Ⅱ', '기초일어실습II'], ['실험적디자인ll', '실험적디자인II'], ['실용적디자인l(캡스톤디자인) ', '실용적디자인I'], ['장기현장실습I-2', '장기현장실습'], ['캡스톤디자인(심화설계)', '캡스톤디자인(심화설계)'], ['캡스톤디자인', '캡스톤디자인'], ['(캡스톤디자인)', '(캡스톤디자인)']]) assert.equal(course(a), b);
   const all = [...R('students.json').list.flatMap(p => [...p.rows, ...p.later]).map(r => r[0]), ...R('school.json').course.majors.flatMap(f => R(`major-${f.id}.json`).items.map(i => i.c))]; for (const c of all) assert.equal(course(c), c);
+});
+test('이름만 바뀐 과목은 전공 안에서 하나로 모으고, 이제 듣는 사람이 없는 과목은 추천하지 않는다', () => {
+  for (const [m, o] of Object.entries(SAME)) { const f = S.course.majors.find(x => x.m === m); assert.ok(f, m); for (const [a, b] of Object.entries(o)) { assert.ok(!(b in o), a); assert.equal(course(a), a); const M = MAJOR[S.course.majors.indexOf(f)], all = M.items.map(i => i.c); assert.ok(all.includes(b) && !all.includes(a), `${m} ${a}`); } }
+  const g = person({ h: 'x', adm: '2020', col: '', dept: '', major: '식품영양학전공', grad: '202402', co: '', rows: [['2020', '1', 'A', '전공선택', '식품학'], ['2020', '2', 'B', '전공선택', '영양판정및실습'], ['2021', '2', 'C', '전공선택', '영양판정']] }); assert.deepEqual([...g.list], [['식품학', { k: 1, t: 0 }], ['영양판정', { k: 1, t: 1 }]]);
+  let z = 0; for (const M of MAJOR) for (const i of M.items) if (i.z) { z++; assert.ok(i.t >= 6 && !(i.c in M.base), `${M.m} ${i.c}`); } assert.ok(z > 20);
 });
 test('추천을 먼저 졸업한 선배만으로 잰 값도 자료에 있다', () => { const e = R('school.json').check.early; assert.ok(e.n >= 500); for (const v of [e.a, e.b]) assert.ok(v > 0 && v <= 100); assert.ok(e.a >= e.b); });

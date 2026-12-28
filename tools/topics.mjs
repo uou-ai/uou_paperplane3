@@ -6,7 +6,7 @@ import { embed } from '../server/ai.mjs';
 import { DIM, has, load, save, search, shape, unit } from '../server/find.mjs';
 const DATA = new URL('../data/', import.meta.url), read = f => JSON.parse(fs.readFileSync(new URL(f, DATA), 'utf8')), S = read('school.json'), B = read('programs.json');
 const C = new Map(), P = new Map();
-for (const f of S.course.majors) { if (f.whole) continue; for (const i of read(`major-${f.id}.json`).items) { if (i.k > 3 || i.c === '이름 없음') continue; const o = C.get(i.c) || []; o.push([f.m, i.p, f.n]); C.set(i.c, o); } }
+for (const f of S.course.majors) { if (f.whole) continue; for (const i of read(`major-${f.id}.json`).items) { if (i.k > 3 || i.z || i.c === '이름 없음') continue; const o = C.get(i.c) || []; o.push([f.m, i.p, f.n]); C.set(i.c, o); } }
 for (const [y, l] of Object.entries(B.years)) for (const p of l) { const o = P.get(p[0]) || { g: p[1], s: p[2], y, v: 0 }; if (y > o.y) o.y = y; o.v += p[5]; P.set(p[0], o); }
 const list = [...[...C].map(([n, m]) => { const top = m.sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 2).map(([a, p]) => [a, p]); return { t: 'c', n, m: top, s: `${n} (${top.map(x => x[0]).join(', ')} 과목)` }; }), ...[...P].map(([n, o]) => ({ t: 'p', n, g: o.g, y: o.y, v: o.v, s: `${n} (${S.groups[o.g]} 비교과)` }))];
 const old = new Map(); if (has()) { const o = load(); o.list.forEach((x, i) => old.set(x.s, o.vec.subarray(i * DIM, (i + 1) * DIM))); }

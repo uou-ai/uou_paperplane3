@@ -24,10 +24,10 @@ export function summary(l) {
   return l.length < MIN ? { n: null, small: true } : { n: l.length, 대학: by('대학명'), 학부: by('학부명'), 학년: by('학년'), 상태: by('상태구분') };
 }
 /* 수강과목. 샘플 학생 한 명의 기록을 학교 API에서 바로 받아 과목 이름, 이수구분, 학기만 남긴다. */
-export const courses = (raw, adm) => { const g = person({ adm, col: '', dept: '', major: '', grad: '', co: '', rows: raw.map(r => [r.년도, r.학기, r.과목코드, r.이수구분, r.과목명].map(v => String(v ?? '').trim())) }), l = [...g.list].map(([c, o]) => [c, o.k, o.t]); return { n: raw.length, rows: l.filter(r => r[2] < 6), later: l.filter(r => r[2] >= 6) }; };
+export const courses = (raw, adm, major = '') => { const g = person({ adm, col: '', dept: '', major, grad: '', co: '', rows: raw.map(r => [r.년도, r.학기, r.과목코드, r.이수구분, r.과목명].map(v => String(v ?? '').trim())) }), l = [...g.list].map(([c, o]) => [c, o.k, o.t]); return { n: raw.length, rows: l.filter(r => r[2] < 6), later: l.filter(r => r[2] >= 6) }; };
 async function student({ who }) {
   const i = /^k(\d+)$/.exec(who || '')?.[1] - 1, s = fs.existsSync(SAMPLES) && JSON.parse(fs.readFileSync(SAMPLES, 'utf8'))[i]; if (!s) throw oops('샘플 학생이 아닙니다', 400); if (!has('COURSE')) throw oops('수강과목 API 키가 없습니다', 503);
-  const t = Date.now(), raw = await callUwin('COURSE', { hagbeon: s.hag }); if (!raw.length) throw oops('학교 API가 이 학생의 기록을 주지 않았습니다', 502); return { ms: Date.now() - t, ...courses(raw, s.hag.slice(0, 4)) };
+  const t = Date.now(), raw = await callUwin('COURSE', { hagbeon: s.hag }); if (!raw.length) throw oops('학교 API가 이 학생의 기록을 주지 않았습니다', 502); return { ms: Date.now() - t, ...courses(raw, s.hag.slice(0, 4), s.major) };
 }
 /* 학교 AI */
 const names = M => new Set([...M.items.map(i => i.c), ...Object.keys(M.base), ...M.lib.map(x => x[0]), ...Object.values(data('programs.json').years).flatMap(l => l.map(p => p[0])), ...(fs.existsSync(path.join(ROOT, 'data/topics.json')) ? data('topics.json').list.flatMap(t => t.c.map(x => x[0])) : []), ...(find.has() ? find.load().list.map(x => x.n) : [])]);
