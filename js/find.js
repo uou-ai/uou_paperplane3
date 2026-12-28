@@ -1,0 +1,10 @@
+// 관심사로 찾기. 말뜻이 가까운 과목과 비교과를 보여 준다. 미리 계산한 주제(data/topics.json)는 어디서나 되고, 직접 적은 말은 학교 AI 키가 있는 노트북에서만 된다.
+import { E, N } from './ui.js';
+import * as store from './store.js';
+export function topics(D, G, redraw, add) {
+  const T = store.want('topics.json', redraw), on = store.server?.ai; if (!T) return ''; const cur = G.found || T.list.find(t => t.k === G.topic);
+  let h = `<section class="topic"><h2>관심사로 찾기</h2><p>${on ? '하고 싶은 일이나 궁금한 것을 말로 적으면 학교 AI가 뜻이 가까운 과목과 비교과를 찾습니다.' : '주제를 누르면 뜻이 가까운 과목과 비교과를 보여 줍니다. 학교 AI의 임베딩과 재순위 모델로 미리 찾아 두었습니다.'}</p>${on ? `<form id="tf" class="line"><label class="f"><span class="hide">하고 싶은 일</span><input id="tq" maxlength="80" value="${E(G.found?.k || '')}" placeholder="예: 배터리 회사에서 품질을 관리하고 싶어요"></label><button class="go">찾기</button></form>` : ''}<div class="pickrow" role="group" aria-label="주제 고르기">${T.list.map(t => `<button type="button" data-topic="${E(t.k)}" aria-pressed="${!G.found && t.k === G.topic}">${E(t.k)}</button>`).join('')}</div>`;
+  if (cur?.busy) return h + '<p class="s">뜻이 가까운 것을 찾고 있습니다.</p></section>'; if (cur?.err) return h + `<p class="bad">${E(cur.err)}</p></section>`; if (!cur) return h + '</section>';
+  return h + `<div class="hits"><div><h3>과목</h3>${cur.c.length ? `<ul class="found tall">${cur.c.map(([c, m]) => `<li><span><b>${E(c)}</b><small>${m.map(([n, p]) => `${E(n.replace('전공', ''))} 졸업생 ${p}%`).join(', ')}</small></span>${add(c, 'c', 6)}</li>`).join('')}</ul>` : '<p class="empty">가까운 과목이 없습니다.</p>'}</div><div><h3>비교과</h3>${cur.p.length ? `<ul class="found tall">${cur.p.map(([n, g, y, v]) => `<li><span><b>${E(n)}</b><small>${D.groups[g]}, ${y}년, ${N(v)}명 참석</small></span>${add(n, 'a', 6)}</li>`).join('')}</ul>` : '<p class="empty">가까운 비교과가 없습니다.</p>'}</div></div></section>`;
+}
+export async function search(q, G, redraw) { const at = G.found = { k: q, busy: 1 }; redraw(); let v; try { v = { k: q, ...(await store.post('find', { q })) }; } catch (e) { v = { k: q, err: e.message }; } if (G.found !== at) return; G.found = v; redraw(); }

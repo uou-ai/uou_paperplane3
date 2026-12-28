@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>종이비행기</title>
+<meta name="description" content="결시신고와 취업길라잡이. 울산대학교 AI 해커톤 8조 시제품. 사람 이름과 시간표는 지어낸 것이고, 수강·비교과·취업 통계는 학교가 준 자료를 5명 이상 묶은 것입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 15 30 3 21 29 14 19z' fill='%23006B3C'/%3E%3Cpath d='M14 19 30 3 12 17v9z' fill='%23004D2B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/app.css" id="css">
+</head>
+<body>
+<div id="app"><p class="boot">불러오는 중입니다.</p></div>
+<div id="tip" role="status" hidden></div>
+<div id="msg" role="status" aria-live="polite"></div>
+<noscript>이 화면은 자바스크립트를 켜야 볼 수 있습니다.</noscript>
+<script>
+// 코드를 올린 뒤 예전 파일과 새 파일이 섞이지 않게, 코드 주소에 1분마다 바뀌는 번호를 붙인다. js 파일을 늘리면 이름을 여기에 더한다.
+{ const v = '?v=' + Math.floor(Date.now() / 60000), add = (type, o) => document.body.append(Object.assign(document.createElement('script'), { type, async: false }, o));
+  document.getElementById('css').href += v;
+  add('importmap', { textContent: JSON.stringify({ imports: Object.fromEntries(['ui', 'store', 'people', 'charts', 'match', 'path', 'find', 'ask', 'home', 'absence', 'career', 'stat', 'admin', 'cases', 'stats', 'report'].map(n => [`./js/${n}.js`, `./js/${n}.js${v}`])) }) });
+  add('text/javascript', { src: 'js/roster.js' + v }); add('text/javascript', { src: 'js/rules.js' + v }); add('module', { src: 'js/main.js' + v }); }
+</script>
+</body>
+</html>

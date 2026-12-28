@@ -1,0 +1,36 @@
+// 전공별 항로 그림. 처음에는 한 줄로 가다가, 듣는 과목이 달라지는 만큼 갈래가 벌어진다. 벌어지는 폭은 그 학기까지 갈래를 가르는 과목이 얼마나 나왔는지로 정한다.
+import { E, N } from './ui.js';
+import { TC, TERM, termName } from './charts.js';
+import { apart, trackName, wide } from './match.js';
+export { trackName };
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s, len = s => [...s].reduce((a, c) => a + (/[가-힣]/.test(c) ? 12 : 7.4), 0);
+export function flight(M, { best = -1, me = '' } = {}) {
+  const K = Math.max(1, M.tracks.length), W = 1180, H = [330, 330, 390, 450, 520][K], L = 40, R = 262, step = (W - L - R) / 7.3, X = t => L + t * step, yc = (H - 34) / 2 + 4, gap = [0, 0, 196, 142, 114][K];
+  const A = K > 1 ? apart(M) : [], all = A.reduce((a, i) => a + wide(i), 0) || 1, D = TERM.map((_, t) => Math.pow(A.filter(i => i.t <= t).reduce((a, i) => a + wide(i), 0) / all, .85)); D[0] = Math.min(D[0], .04);
+  const Y = (j, t) => yc + (j - (K - 1) / 2) * gap * D[Math.min(7, Math.max(0, t))], at = (j, x) => { const t = Math.max(0, Math.min(7, (x - L) / step)), a = Math.floor(t), b = Math.min(7, a + 1); return Y(j, a) + (Y(j, b) - Y(j, a)) * (t - a); };
+  const line = (j, from, to) => { let d = `M${X(from).toFixed(1)} ${Y(j, from).toFixed(1)}`; for (let t = from + 1; t <= to; t++) { const m = (X(t - 1) + X(t)) / 2; d += `C${m.toFixed(1)} ${Y(j, t - 1).toFixed(1)} ${m.toFixed(1)} ${Y(j, t).toFixed(1)} ${X(t).toFixed(1)} ${Y(j, t).toFixed(1)}`; } return to === 7 ? d + `H${(X(7) + step * .3).toFixed(1)}` : d; };
+  const info = new Map(M.items.map(i => [i.c, i])), boxes = [], clear = (x, y, w) => y > 16 && y < H - 40 && x - w / 2 > 2 && !boxes.some(b => Math.abs(b.x - x) < (b.w + w) / 2 + 6 && Math.abs(b.y - y) < 17) && ![...Array(K).keys()].some(j => [x - w / 2, x, x + w / 2].some(v => Math.abs(at(j, v) - (y - 4)) < 12));
+  const label = (x, y, text) => { const w = len(text); for (const d of [-15, 23, -33, 41]) if (clear(x, y + d, w)) { boxes.push({ x, y: y + d, w }); return `<text class="wp" x="${x.toFixed(1)}" y="${(y + d).toFixed(1)}" text-anchor="middle">${E(text)}</text>`; } return ''; };
+  if (best >= 0) boxes.push({ x: X(5), y: Y(best, 5) + 30, w: 74 }, { x: X(5), y: Y(best, 5) - 6, w: 50 });
+  // 오른쪽 끝의 갈래 이름과 설명 자리를 먼저 잡아, 과목 이름이 겹치지 않게 한다.
+  const tail = (K > 1 ? M.tracks : [{ n: M.full, top: [], f: M.job }]).map((t, j) => { const x = X(7) + step * .3 + 16, y = Y(j, 7), f = (t.f?.l || []).filter(v => !/알 수 없/.test(v[0])).slice(0, 2), name = K > 1 ? trackName(t) : cut(M.m, 13), s = [`선배 ${N(t.n)}명`, t.away >= 30 && `현장실습 ${t.away}%`, t.dbl >= 30 && `복수·부전공 ${t.dbl}%`].filter(Boolean).join(', '), l = [[name, f.length ? -8 : -1, 1.5], [s, f.length ? 11 : 18, 1], ...(f.length ? [[f.map(v => `${v[0]} ${v[1]}명`).join(', '), 29, 1]] : [])]; for (const [text, d, k] of l) { const w = len(text) * k; boxes.push({ x: x + w / 2, y: y + d, w }); } return { x, y, l }; });
+  const dot = (j, c, t, tip, color, nth = 0, of = 1) => { const x = X(t) + (of > 1 ? (nth - (of - 1) / 2) * Math.min(40, step * .8 / of) : 0), y = at(j, x); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#fff" stroke="${color}" stroke-width="3" tabindex="0" data-tip="${E(tip)}"/>${label(x, y, cut(c, 11))}`; };
+  let marks = ''; const rows = [];
+  if (K > 1) M.tracks.forEach((t, j) => { const g = {}; for (const v of t.top) (g[info.get(v[0])?.t ?? 6] ??= []).push(v); for (const [q, l] of Object.entries(g)) l.forEach((v, i) => { marks += dot(j, v[0], +q, `${v[0]}: 이 갈래 선배 ${v[1]}%, 다른 갈래 ${v[2] == null ? '5명 미만' : v[2] + '%'}. 주로 ${termName(+q)}`, TC[j], i, l.length); rows.push([trackName(t), v[0], TERM[q], v[1] + '%', v[2] == null ? '5명 미만' : v[2] + '%']); }); });
+  const base = M.items.filter(i => i.k <= 2 && i.p >= (K > 1 ? 60 : 30)); for (let t = 0; t < 8; t++) { if (K > 1 && D[t] > .3) break; const l = base.filter(i => i.t === t).sort((a, b) => b.p - a.p).slice(0, K > 1 ? 1 : 2); l.forEach((i, n) => { marks += dot(0, i.c, t, `${i.c}: 이 전공 선배 ${i.p}%가 들음. 주로 ${termName(t)}`, K > 1 ? '#6f7a74' : TC[0], n, l.length); rows.push([K > 1 ? '모두' : M.m, i.c, TERM[t], i.p + '%', '']); }); }
+  const ends = tail.map(({ x, y, l }) => `<g>${l.map(([text, d], i) => `<text class="${i ? 'ts' : 'te'}" x="${x.toFixed(1)}" y="${(y + d).toFixed(1)}">${E(text)}</text>`).join('')}</g>`).join('');
+  const lw = j => (K > 1 ? 4 + 9 * M.tracks[j].n / M.full : 8).toFixed(1), col = j => TC[j], body = [...Array(K).keys()].map(j => best >= 0 && j === best ? `<path class="been" d="${line(j, 0, 5)}" stroke="${col(j)}" stroke-width="${lw(j)}"/><path class="ahead" d="${line(j, 5, 7)}" stroke="${col(j)}" stroke-width="${lw(j)}"/>` : `<path d="${line(j, 0, 7)}" stroke="${col(j)}" stroke-width="${lw(j)}" ${best >= 0 ? 'opacity=".38"' : ''}/>`).reverse().join('');
+  const plane = best < 0 ? '' : `<g class="here" transform="translate(${(X(5) - 21).toFixed(1)} ${(Y(best, 5) - 24).toFixed(1)}) scale(1.45)"><path d="M2 15 30 3 21 29 14 19z" fill="#f2a900" stroke="#fff" stroke-width="3" paint-order="stroke"/><path d="M14 19 30 3 12 17v9z" fill="#a87400"/></g><text class="now" x="${X(5).toFixed(1)}" y="${(Y(best, 5) + 35).toFixed(1)}" text-anchor="middle">${E(me || '지금 여기')}</text>`;
+  return `<div class="scroll"><svg class="flight" viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(M.m)} 선배가 걸어온 길. ${K > 1 ? K + '갈래로 나뉜다.' : '한 갈래다.'}">${TERM.map((t, i) => `<path class="col" d="M${X(i).toFixed(1)} 10V${H - 32}"/><text class="ax" x="${X(i).toFixed(1)}" y="${H - 12}" text-anchor="middle">${t}</text>`).join('')}<g fill="none" stroke-linecap="round">${body}</g>${marks}${ends}${plane}</svg></div>`
+    + `<details class="tbl"><summary>표로 보기</summary><table class="t"><caption>${E(M.m)} 갈래별 두드러진 과목</caption><thead><tr><th>갈래</th><th>과목</th><th>학기</th><th>이 갈래</th><th>다른 갈래</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+}
+// 좁은 화면에서는 그림이 옆으로 길어, 내 비행기가 있는 곳이 보이게 맞춘다.
+export function aim() { const s = document.querySelector('.flight'), n = s?.querySelector('.now'), b = s?.parentElement; if (n && b.scrollWidth > b.clientWidth) b.scrollLeft = +n.getAttribute('x') / s.viewBox.baseVal.width * b.scrollWidth - b.clientWidth * .45; }
+// 처음 열 때 한 번, 1학년 1학기부터 지금까지 날아온다. 움직임을 줄이도록 설정한 기기에서는 바로 도착해 있다.
+export function takeoff() {
+  const g = document.querySelector('.flight .here'), p = document.querySelector('.flight .been'), n = document.querySelector('.flight .now'); if (!g || !p || document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const end = g.getAttribute('transform'), L = p.getTotalLength(), t0 = performance.now(), T = 1500; n.style.opacity = 0;
+  const step = now => { if (!g.isConnected) return; const t = Math.min(1, (now - t0) / T), e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2; if (t >= 1) { g.setAttribute('transform', end); p.removeAttribute('stroke-dasharray'); n.style.opacity = ''; return; }
+    const a = p.getPointAtLength(L * e), b = p.getPointAtLength(Math.min(L, L * e + 3)), r = Math.atan2(b.y - a.y, b.x - a.x) * 57.3; p.setAttribute('stroke-dasharray', `${(L * e).toFixed(1)} ${L}`); g.setAttribute('transform', `translate(${(a.x - 21).toFixed(1)} ${(a.y - 24).toFixed(1)}) scale(1.45) rotate(${(r * .7).toFixed(1)} 15 16)`); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}

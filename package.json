@@ -1,0 +1,17 @@
+{
+  "name": "uou-paperplane3",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "clubs": "node --env-file=.env tools/clubs.mjs",
+    "grads": "node --env-file=.env tools/grads.mjs",
+    "build": "node tools/build.mjs",
+    "topics": "node --env-file=.env tools/topics.mjs",
+    "ask-check": "node --env-file=.env tools/ask-check.mjs"
+  }
+}
