@@ -10,3 +10,4 @@ private/
 *.jpg
 *.jpeg
 *.zip
+.vercel
