@@ -52,3 +52,6 @@ export const apart = M => M.items.filter(i => i.k <= 2 && i.r && wide(i) >= 15);
 export const score = (next, later, n = 10) => { const took = new Set(later.filter(r => r[1] <= 2).map(r => r[0])), top = next.slice(0, n), hit = top.filter(v => took.has(v.c)); return { top: top.length, hit: hit.length, took: took.size }; };
 // 갈래 이름은 그 갈래에서 가장 두드러진 과목으로 부른다.
 export const trackName = t => t.top.length ? (t.top[0][0].length > 13 ? t.top[0][0].slice(0, 12) + '…' : t.top[0][0]) : '여러 과목을 고르게';
+// 목표로 정한 회사(data/firms.json)로 간 같은 전공 선배와 내 기록을 견준다. base: 그 선배들이 절반 넘게 들은 과목, did: 그 가운데 들은 수, will: 계획에 넣은 수, left: 남은 과목
+export const firmOf = (F, c) => F.l.find(x => x.c === c) || F.g.find(x => x.c === c);
+export function aim(F, c, m, had, on) { const x = firmOf(F, c), g = x?.m.find(v => v.m === m); if (!x) return null; if (!g) return { x }; const base = g.c.filter(c => c[3] >= 50), rest = base.filter(c => !had.has(c[0])); return { x, g, base, did: base.length - rest.length, will: rest.filter(c => on.has(c[0])).length, left: rest.filter(c => !on.has(c[0])).sort((a, b) => b[3] - a[3]) }; }

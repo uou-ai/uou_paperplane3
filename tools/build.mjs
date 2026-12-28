@@ -1,22 +1,21 @@
 // 개인별 기록(private/)을 화면에서 쓰는 묶음 자료(data/)로 만든다. npm run build
 // 내보내는 숫자는 모두 5명 이상을 묶은 것이다. 이름, 학번, 바꾼 번호는 내보내지 않는다. 로그인에 쓰는 샘플 학생의 기록은 통계에서 뺀다.
 import fs from 'node:fs';
-import { clubs, grads, samples, KINDS, GROUPS, group, sub, clean, named, capstone, renamed, major as isMajor } from './people.mjs';
+import { clubs, grads, samples, KINDS, GROUPS, group, sub, clean, named, capstone, renamed, major as isMajor, tally, uniq, by, pct, r1 } from './people.mjs';
+import { firms } from './firms.mjs';
 import { FIELDS, field, firm } from './fields.mjs';
 import { hid } from './clubs.mjs';
 import { count, rank, picks, score } from '../js/match.js';
 import { STUDENTS, write } from './roster.mjs';
 const MIN = 5, OUT = new URL('../data/', import.meta.url), save = (f, v) => { fs.writeFileSync(new URL(f, OUT), JSON.stringify(v)); return fs.statSync(new URL(f, OUT)).size; };
-const tally = (l, f) => { const o = new Map(); for (const x of l) { const k = f(x); if (k != null && k !== '') o.set(k, (o.get(k) || 0) + 1); } return [...o].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); };
-const uniq = (l, f = x => x) => new Set(l.map(f)).size, by = (l, f) => { const o = new Map(); for (const x of l) { const k = f(x); o.has(k) ? o.get(k).push(x) : o.set(k, [x]); } return o; };
-const pct = (a, b) => b ? Math.round(a / b * 100) : 0, r1 = v => Math.round(v * 10) / 10, shown = v => v >= MIN ? v : null, enough = l => uniq(l, v => v.h) >= MIN ? l.length : null; // enough: 참석 횟수는 서로 다른 사람이 5명 이상일 때만 낸다(세 명이 두 번씩 간 6번은 숨긴다)
+const shown = v => v >= MIN ? v : null, enough = l => uniq(l, v => v.h) >= MIN ? l.length : null; // enough: 참석 횟수는 서로 다른 사람이 5명 이상일 때만 낸다(세 명이 두 번씩 간 6번은 숨긴다)
 // 5명 미만인 칸은 합쳐서 '그 밖'으로 낸다. 합쳐도 5명이 안 되면 다음으로 적은 칸까지 합쳐, 전체에서 빼서 알아낼 수 없게 한다.
 const fold = l => { const o = [...l]; let rest = 0; while (o.length && (o.at(-1)[1] < MIN || rest && rest < MIN)) rest += o.pop()[1]; return { l: o, rest: rest && rest < MIN ? null : rest }; };
 
 /* 1. 자료 읽기 */
 const mine = samples(), own = new Set(mine.map(s => hid(s.hag)));
 const P = clubs().filter(p => p.rows.length).map(p => ({ ...p, g: group(p.name), s: sub(p.name), title: clean(p.name), y: p.from.slice(0, 4), m: p.from.slice(0, 6) })); // 연도는 시작한 날짜로 센다. 자료의 연도(yy) 칸은 겨울방학을 넣는 해가 들쭉날쭉하다(2025에는 1~2월이 두 번 들어 있고 2022에는 없다)
-const V = P.flatMap(p => p.rows.map(r => ({ h: r[0], col: r[1], dept: r[2], y: p.y, m: p.m, d: p.from, g: p.g, s: p.s })));
+const V = P.flatMap(p => p.rows.map(r => ({ h: r[0], col: r[1], dept: r[2], y: p.y, m: p.m, d: p.from, g: p.g, s: p.s, n: p.title })));
 const past = by(V, v => v.h), all = grads().filter(g => !own.has(g.h));
 for (const g of all) { g.v = (past.get(g.h) || []).map(v => ({ ...v, t: g.when(v.m) })); g.co = firm(g.co); g.f = field(g.co); g.full = !g.moved && g.reg.length >= 7; }
 const years = [...new Set(V.map(v => v.y))].sort(), G5 = GROUPS.map((_, i) => i), split = l => G5.map(g => enough(l.filter(v => v.g === g)));
@@ -113,6 +112,9 @@ const J = {
   test: TEST.map(([k, f]) => ({ k, yes: ratio(base.filter(f)), no: ratio(base.filter(g => !f(g))), same: paired(f) })), bins: [[0, 2], [3, 5], [6, 10], [11, 20], [21, 999]].map(([lo, hi]) => ({ k: hi === 999 ? lo + '번 이상' : `${Math.max(1, lo)}~${hi}번`, ...ratio(base.filter(g => g.v.length >= lo && g.v.length <= hi)) })),
   who: FIELDS.map(f => { const l = known.filter(g => g.f === f); return l.length < 10 ? null : { f, n: l.length, away: share(l, l.length, has('장기현장실습')), dbl: share(l, l.length, dbl), job: r1(l.reduce((a, g) => a + g.v.filter(v => v.g === 1).length, 0) / l.length), v: r1(l.reduce((a, g) => a + g.v.length, 0) / l.length), m: fold(tally(l, g => g.major)).l.slice(0, 5) }; }).filter(Boolean),
 };
+/* 4-0. 직장(tools/firms.mjs) */
+const FIRM = firms(known, base, files);
+
 const lib = tally(all.flatMap(g => [...g.list].filter(([, i]) => i.k === 4).map(x => x[0])), c => c).filter(x => x[1] >= MIN), whole = all.filter(g => g.full);
 const K = { n: all.length, full: whole.length, lib: lib.slice(0, 60).map(([c, n]) => [c, pct(n, all.length)]), courses: uniq(all.flatMap(g => g.all.map(a => a.c))), rows: all.reduce((a, g) => a + g.all.length, 0), avg: r1(whole.reduce((a, g) => a + g.list.size, 0) / whole.length),
   load: [...Array(8)].map((_, t) => KINDS.map((_, k) => r1(whole.reduce((s, p) => s + [...p.list.values()].filter(i => i.t === t && i.k === k).length, 0) / whole.length))),
@@ -133,7 +135,7 @@ for (const [yi, y] of [...years, ''].entries()) for (const [ui, u] of CU.entries
 
 /* 5. 저장 */
 const S = { made, min: MIN, groups: GROUPS, kinds: KINDS, fields: FIELDS, club: C, course: { ...K, majors: files }, job: J, check: { n: check.reduce((a, c) => a + c.n, 0), a: sum('a'), b: sum('b'), ra: sum('ra'), rb: sum('rb'), early: { n: early.n, a: pct(early.a, early.n), b: pct(early.b, early.n) }, by: check.sort((a, b) => b.n - a.n) } };
-console.log('school.json', save('school.json', S), 'cube.json', save('cube.json', { years: [...years, ''], units: CU, rows: cube }));
+console.log('school.json', save('school.json', S), 'cube.json', save('cube.json', { years: [...years, ''], units: CU, rows: cube }), 'firms.json', save('firms.json', FIRM));
 // 비교과 목록. 같은 학기에 같은 이름으로 여러 번 연 것은 하나로 합친다. 심리검사처럼 학과마다 연 것도 이름에서 학과를 뺀다.
 const D = [...new Set(units.flatMap(u => u.d.map(d => d.n)))], book = {}; for (const y of years) {
   const m = new Map(); for (const p of P.filter(p => p.y === y)) { const n = p.title, k = [p.term, p.g, p.s, n].join('|'), o = m.get(k) || { n, g: p.g, s: p.s, t: p.term, m: p.m, p: 0, x: 0, h: new Set(), u: {} }; o.p += p.rows.length; o.x++; if (p.m < o.m) o.m = p.m; for (const r of p.rows) { const d = o.u[r[2]] ??= { n: 0, h: new Set() }; d.n++; d.h.add(r[0]); o.h.add(r[0]); } m.set(k, o); }

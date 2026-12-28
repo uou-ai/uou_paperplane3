@@ -38,9 +38,14 @@ export function person(g) {
   return { h: g.h, adm: +g.adm, col: g.col, dept: g.dept, major: g.major, grad: g.grad, co: g.co === '미상' ? '' : g.co, reg, moved, list, all, when };
 }
 
+/* 셈 */
+export const tally = (l, f) => { const o = new Map(); for (const x of l) { const k = f(x); if (k != null && k !== '') o.set(k, (o.get(k) || 0) + 1); } return [...o].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); };
+export const uniq = (l, f = x => x) => new Set(l.map(f)).size, by = (l, f) => { const o = new Map(); for (const x of l) { const k = f(x); o.has(k) ? o.get(k).push(x) : o.set(k, [x]); } return o; };
+export const pct = (a, b) => b ? Math.round(a / b * 100) : 0, r1 = v => Math.round(v * 10) / 10;
+
 /* 비교과 */
 export const GROUPS = ['학습역량', '취업지원', '진로지원', '심리지원', '창업지원'];
-const parts = s => s.match(/^([가-힣]+)\s-\s([가-힣]+)\s*(?:<[^>]*>)?\s*(.*)$/) || [, '', '', s];
+const parts = s => s.match(/^([가-힣]+)\s-\s(학습법 향상|[가-힣]+)\s*(?:<[^>]*>)?\s*(.*)$/) || [, '', '', s];
 export const group = s => Math.max(0, ['학습', '취업', '진로', '심리', '창업'].findIndex(k => parts(s)[1].startsWith(k)));
 export const sub = s => parts(s)[2] || '그 밖';
 // 이름에서 종류와 '(2025-1학기)' 같은 머리말, 사람 이름을 뺀다. '(간호학과, 홍길동)' → '(간호학과)', '홍길동 교수' → '교수'

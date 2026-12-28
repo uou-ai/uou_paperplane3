@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { summary, cleanPrograms, courses } from '../server/server.mjs';
 import { facts, problem, explain, toQuery, choose } from '../server/ai.mjs';
-import { model, picks, score, rank, count } from '../js/match.js';
+import { model, picks, score, rank, count, aim, firmOf } from '../js/match.js';
 import { parse, valid, answer } from '../js/ask.js';
-import { field, firm, FIELDS, UNKNOWN } from '../tools/fields.mjs';
+import { field, firm, FIELDS, UNKNOWN, GROUP } from '../tools/fields.mjs';
+import { root } from '../tools/firms.mjs';
 import { course, person, SAME } from '../tools/people.mjs';
 const at = f => new URL('../' + f, import.meta.url), read = f => fs.readFileSync(at(f), 'utf8'), R = f => JSON.parse(read('data/' + f));
 const S = R('school.json'), cube = R('cube.json'), P = R('programs.json'), T = R('students.json'), TOPIC = R('topics.json'), MAJOR = S.course.majors.map(m => R(`major-${m.id}.json`)), ALL = fs.readdirSync(at('data')).map(f => 'data/' + f);
@@ -43,7 +44,7 @@ test('화면이 읽는 자료가 서로 맞는다', () => {
 
 /* 회사 이름으로 분야 나누기 */
 test('회사 이름으로 분야를 나누고, 모르는 회사는 짐작하지 않는다', () => {
-  for (const [co, f] of [['(주)풍산', '화학·소재'], ['울산대학교병원', '의료·복지'], ['울산공업학원울산대학교병원', '의료·복지'], ['울산대학교', '교육·연구'], ['유니스트어린이집', '교육·연구'], ['HD현대중공업(주)', '조선·해양'], ['현대자동차', '자동차·기계'], ['보해양조', '유통·금융·서비스'], ['울주군청', '공공·행정'], ['삼성전자', '전기·전자·IT'], ['가나다라마', UNKNOWN]]) { assert.equal(field(co), f, co); assert.ok(FIELDS.includes(f)); }
+  for (const [co, f] of [['(주)풍산', '화학·소재'], ['울산대학교병원', '의료·복지'], ['울산공업학원울산대학교병원', '의료·복지'], ['울산대학교', '교육·연구'], ['가나어린이집', '교육·연구'], ['HD현대중공업(주)', '조선·해양'], ['현대자동차', '자동차·기계'], ['다라푸드', '유통·금융·서비스'], ['마바군청', '공공·행정'], ['삼성전자', '전기·전자·IT'], ['가나다라마', UNKNOWN]]) { assert.equal(field(co), f, co); assert.ok(FIELDS.includes(f)); }
   for (const co of ['', null, '미상', '취업-미상', '기업명 미상', '(주)']) assert.equal(field(co), null, String(co)); assert.equal(firm('(주) 현대중공업'), firm('HD현대중공업')); assert.equal(firm('삼성E&amp;A'), '삼성E&A');
 });
 
@@ -81,8 +82,8 @@ test('AI 글에 계산에 없는 숫자나 단정하는 말이 있으면 버리�
   let n = 0; assert.equal(await explain(f, async () => n++ ? good : good + ' 취업에 유리합니다.'), good); await assert.rejects(explain(f, async () => good + ' 취업에 유리합니다.'), /규칙에 맞는/);
 });
 test('AI가 고른 통계 조건과 번호도 자료에 있는 값일 때만 쓴다', async () => {
-  const D = { S, cube }, say = v => async () => v; assert.deepEqual(await toQuery('q', D, say('```json\n{"k":"club","y":"2025","by":"u","g":"취업지원"}\n```')), { k: 'club', y: '2025', u: '', g: 1, by: 'u', v: 'who', col: false });
-  for (const t of ['모르겠습니다', '{"k":"none"}', '{"k":"field","f":"없는 분야"}', '{"k":"course","m":"없는 전공"}', '{깨진']) assert.equal(await toQuery('q', D, say(t)), null, t); assert.equal((await toQuery('q', D, say('{"k":"club","y":"1999","u":"없는 학부"}'))).y, '');
+  const D = { S, cube, F: R('firms.json') }, say = v => async () => v; assert.deepEqual(await toQuery('q', D, say('```json\n{"k":"club","y":"2025","by":"u","g":"취업지원"}\n```')), { k: 'club', y: '2025', u: '', g: 1, by: 'u', v: 'who', col: false });
+  for (const t of ['모르겠습니다', '{"k":"none"}', '{"k":"field","f":"없는 분야"}', '{"k":"course","m":"없는 전공"}', '{깨진']) assert.equal(await toQuery('q', D, say(t)), null, t); assert.equal(await toQuery('q', D, say('{"k":"firm","c":"없는 회사"}')), null); assert.equal((await toQuery('q', D, say('{"k":"firm","c":"현대자동차","w":"club"}'))).w, 'club'); assert.equal((await toQuery('q', D, say('{"k":"club","y":"1999","u":"없는 학부"}'))).y, '');
   assert.deepEqual([...await choose('q', ['a', 'b', 'c'], say('답: [1, 3]'))], [0, 2]); assert.equal((await choose('q', ['a'], say('[]'))).size, 0); assert.equal(await choose('q', ['a'], say('없음')), null);
 });
 
@@ -93,15 +94,41 @@ test('주제별 비율은 전공만 센 값이 교양까지 센 값을 넘지 �
 });
 
 /* 말로 묻는 통계 */
-const D = { S, cube, load: async id => MAJOR[S.course.majors.findIndex(m => m.id === id)] }, CASES = JSON.parse(read('test/ask.cases.json'));
-test('적어 둔 질문 33개를 규칙만으로 모두 알아듣고, 답에 빈 값이 없다', async () => {
+const D = { S, cube, F: R('firms.json'), load: async id => MAJOR[S.course.majors.findIndex(m => m.id === id)] }, CASES = JSON.parse(read('test/ask.cases.json'));
+test('적어 둔 질문 39개를 규칙만으로 모두 알아듣고, 답에 빈 값이 없다', async () => {
   const id = n => S.course.majors.find(m => m.m === n)?.id;
-  for (const [q, w] of CASES) { const x = parse(q, D); if (!w) { assert.equal(x, null, q); continue; } assert.equal(x?.k, w.k, q); for (const k of { club: ['y', 'u', 'g', 'by'], course: ['m', 't'], job: ['m', 'u'], field: ['f'], topic: ['t'] }[w.k]) assert.equal(String(x[k] ?? ''), String((k === 'm' ? id(w.m) : w[k]) ?? ''), `${q} ${k}`); assert.deepEqual(valid(x, D) && valid(x, D).k, x.k); const a = await answer(x, D, q); assert.ok(a?.text, q); assert.doesNotMatch(JSON.stringify(a), /undefined|NaN|null/, q); }
+  for (const [q, w] of CASES) { const x = parse(q, D); if (!w) { assert.equal(x, null, q); continue; } assert.equal(x?.k, w.k, q); for (const k of { club: ['y', 'u', 'g', 'by'], course: ['m', 't'], job: ['m', 'u'], field: ['f'], topic: ['t'], firm: ['c', 'm', 'w'] }[w.k]) assert.equal(String(x[k] ?? ''), String((k === 'm' ? id(w.m) : w[k]) ?? ''), `${q} ${k}`); assert.deepEqual(valid(x, D) && valid(x, D).k, x.k); const a = await answer(x, D, q); assert.ok(a?.text, q); assert.doesNotMatch(JSON.stringify(a), /undefined|NaN|null/, q); }
 });
 test('답에 나온 숫자가 통계 자료의 숫자와 같다', async () => {
   const y = S.club.years.find(v => v.y === '2025'), a = await answer({ k: 'club', y: '2025', u: '', g: '', by: '', v: 'who' }, D); assert.match(a.text, new RegExp(y.who.toLocaleString('ko-KR') + '명')); assert.match(a.text, new RegExp(y.v.toLocaleString('ko-KR') + '번'));
   const m = MAJOR[4], i = m.items.find(x => x.k <= 2), b = await answer({ k: 'course', m: m && S.course.majors[4].id, c: i.c, t: '' }, D); assert.match(b.text, new RegExp(`${i.p}%`)); const w = S.job.who[0], f = await answer({ k: 'field', f: w.f }, D); assert.match(f.text, new RegExp(`${w.n}명`));
 });
+
+/* 선배 직장 */
+const F = R('firms.json'), ROLE = R('roles.json'), every = [...F.l, ...F.g];
+test('회사는 5명 이상 간 곳만 있고, 묶은 인원과 비율에서도 5명 미만이 드러나지 않는다', () => {
+  const share = (p, n, a, where) => { if (p != null) n == null ? could(p + 4.5, a + 4, where) : could(p, n, where); }, start = few.length; // 흐린 인원은 a~a+4명이고 비율은 10% 단위다
+  for (const x of every) {
+    if (x.n != null) { ok(x.n, x.c); assert.equal(x.a, x.n, x.c); } else assert.equal(x.a % 5, 0, x.c); if (x.rest != null) ok(x.rest, x.c + ' 다른 전공');
+    const known = x.m.reduce((a, g) => a + (g.n ?? 0), 0), hid = x.m.filter(g => g.n == null); if (x.n != null && x.rest == null && x.n !== known) assert.ok(hid.length, `${x.c} 나머지 ${x.n - known}명이 계산된다`);
+    for (const g of x.m) { ok(g.a, x.c + g.m); if (g.n == null) assert.equal(g.a % 5, 0, x.c + g.m); assert.ok(g.of >= MIN, x.c + g.m); const w = `${x.c} ${g.m}`; for (const c of g.c) { share(c[3], g.n, g.a, `${w} ${c[0]}`); share(c[4], g.of, 0, `${w} ${c[0]} 다른`); } for (const v of [g.away, g.dbl, ...g.kind.map(k => k.slice(2)), ...g.top.map(k => k.slice(1))]) { share(v[0], g.n, g.a, w); share(v[1], g.of, 0, w + ' 다른'); } if (g.n == null) for (const c of g.c) assert.equal(c[3] % 10, 0, `${w} ${c[0]} 비율로 인원이 짐작된다`); }
+    for (const v of [x.all.away, x.all.dbl, ...x.all.kind.map(k => k.slice(2)), ...x.all.top.map(k => k.slice(1))]) share(v[0], x.n, x.a, x.c + ' 전체'); for (const u of x.u) ok(u[2], x.c + u[0]);
+  }
+  for (const g of F.g) assert.equal(g.n, null, g.c); assert.deepEqual(few.slice(start), []); assert.equal(F.reg, S.job.reg); assert.equal(F.of, S.job.base); assert.ok(F.l.length >= 40);
+});
+test('선배 직장에는 심리지원과 상담이 없다', () => {
+  const names = every.flatMap(x => [x.all, ...x.m].flatMap(a => [...a.top.map(t => t[0]), ...a.kind.map(k => k[1])])); for (const n of names) assert.doesNotMatch(n, /심리|(개인|집단|학습)\s?상담|마음/, n); for (const x of every) for (const a of [x.all, ...x.m]) for (const v of [...a.v, ...a.kind]) assert.notEqual(v[0], 3, x.c);
+  for (const l of Object.values(F.club)) for (const [n] of l) assert.doesNotMatch(n, /심리|(개인|집단|학습)\s?상담|마음/, n);
+});
+test('하는 일로 나눈 과목은 실제로 있는 과목이고 한 과목이 두 가지 일에 들지 않는다', () => {
+  const all = new Set(MAJOR.flatMap(M => M.items.map(i => i.c)).concat(every.flatMap(x => x.m.flatMap(g => g.c.map(c => c[0]))))), l = ROLE.list.flatMap(r => r.c); assert.equal(new Set(l).size, l.length); assert.ok(ROLE.list.length >= 10); assert.ok(l.filter(c => all.has(c)).length > l.length * .5); for (const x of F.l) for (const g of x.m) for (const w of g.w) assert.ok(ROLE.list[w[0]], x.c);
+});
+test('해마다 여는 비교과를 한 이름으로 묶는다', () => { for (const [a, b] of [['2023-1학기 도란도란 스터디그룹 사전신청', '도란도란 스터디그룹'], ['2022학년도 2학기 도란도란 스터디그룹', '도란도란 스터디그룹']]) assert.equal(root(a), b); });
+test('목표 회사와 견준 과목 수가 선배 기록과 맞고, 회사가 없으면 아무것도 만들지 않는다', () => {
+  const x = F.l.find(v => v.m.some(g => g.n)), g = x.m.find(v => v.n), base = g.c.filter(c => c[3] >= 50), had = new Set(base.slice(0, 3).map(c => c[0])), on = new Set(base.slice(3, 4).map(c => c[0])), a = aim(F, x.c, g.m, had, on);
+  assert.equal(a.base.length, base.length); assert.equal(a.did, had.size); assert.equal(a.will, on.size); assert.equal(a.left.length, base.length - had.size - on.size); assert.equal(aim(F, '없는 회사', g.m, had, on), null); assert.equal(aim(F, x.c, '없는 전공', had, on).g, undefined); assert.equal(firmOf(F, F.g[0].c), F.g[0]);
+});
+test('계열 이름 규칙이 병원과 이름만 비슷한 회사를 넣지 않는다', () => { const hit = c => GROUP.find(g => new RegExp(g[1] ?? g.re, 'i').test(c)); assert.ok(hit('삼성전자')); assert.ok(!hit('삼성서울병원')); assert.ok(!hit('현대백화점그룹')); assert.ok(!hit('현대이엔티')); });
 
 /* 화면에 함께 쓰는 학생 */
 test('통계에 쓰는 가상 신고에는 실제 자료로 만든 학생 11명이 섞이지 않는다', async () => {

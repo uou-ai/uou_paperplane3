@@ -11,6 +11,7 @@
     "clubs": "node --env-file=.env tools/clubs.mjs",
     "grads": "node --env-file=.env tools/grads.mjs",
     "build": "node tools/build.mjs",
+    "firms": "node tools/firms.mjs",
     "topics": "node --env-file=.env tools/topics.mjs",
     "ask-check": "node --env-file=.env tools/ask-check.mjs"
   }

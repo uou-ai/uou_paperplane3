@@ -2,6 +2,7 @@
 export const $ = s => document.querySelector(s);
 export const E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const N = n => Number(n).toLocaleString('ko-KR');
+export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); }; // 받침이 있으면 a, 없으면 b를 붙인다
 export const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 let tm; export const say = t => { const m = $('#msg'); m.textContent = t; m.classList.add('on'); clearTimeout(tm); tm = setTimeout(() => m.classList.remove('on'), 3200); };
 // 가운데에 뜨는 알림창. 신고와 승인처럼 꼭 알아야 할 결과에 쓴다. 「확인」이나 Enter, Esc로 닫는다.

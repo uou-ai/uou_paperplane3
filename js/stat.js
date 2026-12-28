@@ -3,10 +3,11 @@ import { $, E, N, box, bars, table } from './ui.js';
 import * as store from './store.js';
 import { can } from './people.js';
 import { GC, KC, TC, TERM, stack, heat, flow, journey, lines, tree, pairs, curve } from './charts.js';
-import { majorPick, majorOf, josa } from './career.js';
+import { majorPick, majorOf } from './career.js';
 import { trackName } from './path.js';
 import { parse, answer, EXAMPLES } from './ask.js';
 import * as report from './report.js';
+import { open as openFirm } from './firm.js';
 let ctx, Q = {}; const F = { u: '', col: '', m: '01', on: -1, a: '', b: '', all: 0 };
 export const init = c => { ctx = c; report.init(c); };
 const redraw = () => ctx.draw(), pc = (a, b) => b ? Math.round(a / b * 100) : 0, sum = l => l.reduce((a, b) => a + (b || 0), 0);
@@ -17,11 +18,11 @@ function asker(D) {
   const a = Q.a, on = store.server?.ai;
   return `<section class="asker"><form id="qf"><label for="qq">통계에 물어보기</label><div class="line"><input id="qq" maxlength="80" value="${E(Q.q || '')}" placeholder="예: 2025년 공과대학 학생은 취업지원 비교과에 몇 명 갔어?"><button class="go" ${Q.busy ? 'disabled' : ''}>${Q.busy ? '찾는 중' : '물어보기'}</button></div></form>
 <div class="egs">${EXAMPLES.map(x => `<button type="button" data-eg="${E(x)}">${E(x)}</button>`).join('')}</div>${Q.err ? `<p class="bad">${E(Q.err)}</p>` : ''}
-${a ? `<div class="ans" role="status"><p class="txt">${E(a.text)}</p>${a.l?.length > 1 ? bars([a.l.slice(0, 12)], 0, { unit: a.unit, cap: a.text, on: a.on, share: false }) : ''}<p class="s">이렇게 알아들었습니다: ${E(a.about)}. ${a.by === 'ai' ? '질문은 학교 AI가 조건으로 바꾸었고, 숫자는 프로그램이 계산했습니다.' : '숫자는 프로그램이 계산했습니다.'} ${E(a.note || '')}</p></div>` : on ? '<p class="s">문장으로 물어보면 학교 AI가 조건으로 바꾸고, 숫자는 프로그램이 계산합니다. AI가 숫자를 지어내지 않습니다.</p>' : ''}</section>`;
+${a ? `<div class="ans" role="status"><p class="txt">${E(a.text)}</p>${a.l?.length > 1 ? bars([a.l.slice(0, 12)], 0, { unit: a.unit, cap: a.text, on: a.on, share: false }) : ''}<p class="s">이렇게 알아들었습니다: ${E(a.about)}. ${a.by === 'ai' ? '질문은 학교 AI가 조건으로 바꾸었고, 숫자는 프로그램이 계산했습니다.' : '숫자는 프로그램이 계산했습니다.'} ${E(a.note || '')}</p>${a.co ? `<button type="button" data-goco="${E(a.co)}">선배 직장에서 자세히 보기</button>` : ''}</div>` : on ? '<p class="s">문장으로 물어보면 학교 AI가 조건으로 바꾸고, 숫자는 프로그램이 계산합니다. AI가 숫자를 지어내지 않습니다.</p>' : ''}</section>`;
 }
 async function askNow(q, own) {
   Q = { q, busy: 1 }; redraw(); const D = ctx.data, me = Q; let r = null, by = 'rule', err = '';
-  try { const cube = await store.get('cube.json'), V = { S: D, cube, load: id => store.get(`major-${id}.json`) }; const ai = async () => { by = 'ai'; return (await store.post('ask', { q })).query; }; let x = null; if (own && store.server?.ai) try { x = await ai(); } catch (e) { x = parse(q, V); by = 'rule'; if (!x) throw e; } else x = parse(q, V); r = x && await answer(x, V, q); if (r) r.by = by; else err = '무엇을 묻는지 알아듣지 못했습니다. 연도, 학부나 전공, 비교과 종류나 과목 이름을 넣어 다시 물어봐 주세요.'; } catch (e) { err = e.message; }
+  try { const [cube, F] = await Promise.all(['cube.json', 'firms.json'].map(store.get)), V = { S: D, cube, F, load: id => store.get(`major-${id}.json`) }; const ai = async () => { by = 'ai'; return (await store.post('ask', { q })).query; }; let x = null; if (own && store.server?.ai) try { x = await ai(); } catch (e) { x = parse(q, V); by = 'rule'; if (!x) throw e; } else x = parse(q, V); r = x && await answer(x, V, q); if (r) r.by = by; else err = '무엇을 묻는지 알아듣지 못했습니다. 연도, 학부나 전공, 비교과 종류, 과목이나 회사 이름을 넣어 다시 물어봐 주세요.'; } catch (e) { err = e.message; }
   if (Q !== me) return; Q = { q, a: r, err }; redraw(); $('#qq')?.focus({ preventScroll: true });
 }
 
@@ -83,7 +84,7 @@ function job(D) {
 ${box('무엇을 한 졸업생의 등록 비율이 높나', pairs(T.map(x => ({ k: x.k, s: x.same ? Math.abs(x.same.d) > x.same.e ? `같은 전공끼리는 ${x.same.d > 0 ? '+' : ''}${x.same.d}%p (오차 ±${x.same.e})` : '같은 전공끼리는 차이가 뚜렷하지 않음' : '', a: pc(x.yes.reg, x.yes.n), b: pc(x.no.reg, x.no.n) })), ['한 사람', '하지 않은 사람'], { cap: '경험별 회사명 등록 비율', max: 70, first: '경험' }), 'w7', '작은 글씨는 전공과 졸업 시기가 같은 사람끼리만 견준 차이와 95% 오차입니다. 함께 나타난다는 뜻이지 원인이라는 뜻은 아닙니다.')}
 ${box('비교과에 간 횟수와 등록 비율', stack(J.bins.filter(b => b.reg != null).map(b => ({ k: b.k, v: [pc(b.reg, b.n)], note: N(b.n) + '명' })), ['등록 비율'], ['#00804a'], { unit: '%', cap: '비교과 횟수별 등록 비율', first: '횟수', h: 200 }), 'w5')}
 <section class="box w7"><h3>분야마다 무엇을 하고 갔나</h3><div class="scroll"><table class="t"><thead><tr><th>분야</th><th class="num">인원</th><th class="num">장기현장실습</th><th class="num">복수·부전공</th><th class="num">취업지원 비교과</th><th class="num">비교과 전체</th></tr></thead><tbody>${J.who.map(w => `<tr><td>${E(w.f)}</td><td class="num">${N(w.n)}명</td><td class="num">${w.away == null ? '5명 미만' : w.away + '%'}</td><td class="num">${w.dbl == null ? '5명 미만' : w.dbl + '%'}</td><td class="num">평균 ${w.job}번</td><td class="num">평균 ${w.v}번</td></tr>`).join('')}</tbody></table></div></section>
-${box('5명 이상 간 곳', J.cos.length ? bars([J.cos], 0, { cap: '회사별 인원', share: false, max: 13 }) : '<p class="empty">없습니다.</p>', 'w5', `등록된 회사는 모두 ${N(J.kinds)}곳이고, 대부분 한두 명씩 갔습니다. 5명 미만인 회사는 이름을 보여 주지 않습니다.`)}
+${box('5명 이상 간 곳', J.cos.length ? bars([J.cos], 0, { cap: '회사별 인원', share: false, max: 13 }) : '<p class="empty">없습니다.</p>', 'w5', `등록된 회사는 모두 ${N(J.kinds)}곳이고, 대부분 한두 명씩 갔습니다. 5명 미만인 회사는 이름을 보여 주지 않습니다. <a href="#career/job">회사마다 무엇을 준비했는지 보기</a>`)}
 ${box('졸업 시기별 등록', stack(real.map(g => ({ k: `${g.k.slice(0, 4)}년 ${+g.k.slice(4)}월`, v: [g.reg, g.n - (g.reg || 0)] })), ['회사명 있음', '회사명 없음'], ['#00804a', '#b9c1bd'], { cap: '졸업 시기별 등록 인원', first: '졸업', h: 190 }), 'w12')}</div>`;
 }
 
@@ -121,7 +122,7 @@ export function view(me, t, D) {
   const tabs = TABS(me); if (!tabs.some(x => x[0] === t)) t = 'all';
   return `<div class="page"><header class="top"><h1>통계</h1><nav class="tabs" aria-label="통계 화면">${tabs.map(([k, n]) => `<a href="#stats/${k}" ${k === t ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav></header>${{ all, club, course, job, duel, check, absence: () => report.view() }[t](D)}${t === 'absence' ? '' : `<p class="s src">학교가 준 비교과 자료(${D.club.from.slice(0, 4)}년 ${+D.club.from.slice(4, 6)}월~${D.club.to.slice(0, 4)}년 ${+D.club.to.slice(4, 6)}월)와 비교과에 참석한 졸업생의 수강 자료를 ${E(D.made)}에 묶었습니다. 5명 미만인 칸은 보여 주지 않습니다.</p>`}</div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest('button,[data-co]'); if (!b || !ctx?.me || !ctx.data) return; const d = b.dataset;
+document.addEventListener('click', e => { const b = e.target.closest('button,[data-co]'); if (!b || !ctx?.me || !ctx.data) return; const d = b.dataset; if (d.goco) { openFirm(d.goco); location.hash = 'career/job'; return; }
   if (d.eg) askNow(d.eg); else if (b.id === 'every') { F.all = !F.all; redraw(); } else if (b.id === 'swap') { [F.a, F.b] = [F.b, F.a]; redraw(); } else if ('col' in d) { F.col = d.col; redraw(); } else if ('own' in d) { F.own = d.own; redraw(); } else if (d.co) { F.on = F.on === +d.co ? -1 : +d.co; redraw(); } });
 document.addEventListener('keydown', e => { const b = e.target.closest?.('g[data-co]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); F.on = F.on === +b.dataset.co ? -1 : +b.dataset.co; redraw(); } });
 document.addEventListener('change', e => { const x = e.target; if (!ctx?.me) return; if (x.id === 'su') F.u = x.value; else if (x.id === 'sm') F.m = x.value; else if (x.id === 'da') F.a = x.value; else if (x.id === 'db') F.b = x.value; else return; redraw(); $('#' + x.id)?.focus({ preventScroll: true }); });

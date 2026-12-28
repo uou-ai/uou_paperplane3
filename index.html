@@ -18,7 +18,7 @@
 // 코드를 올린 뒤 예전 파일과 새 파일이 섞이지 않게, 코드 주소에 1분마다 바뀌는 번호를 붙인다. js 파일을 늘리면 이름을 여기에 더한다.
 { const v = '?v=' + Math.floor(Date.now() / 60000), add = (type, o) => document.body.append(Object.assign(document.createElement('script'), { type, async: false }, o));
   document.getElementById('css').href += v;
-  add('importmap', { textContent: JSON.stringify({ imports: Object.fromEntries(['ui', 'store', 'people', 'charts', 'match', 'path', 'find', 'ask', 'home', 'absence', 'career', 'stat', 'admin', 'cases', 'stats', 'report'].map(n => [`./js/${n}.js`, `./js/${n}.js${v}`])) }) });
+  add('importmap', { textContent: JSON.stringify({ imports: Object.fromEntries(['ui', 'store', 'people', 'charts', 'match', 'path', 'find', 'firm', 'ask', 'home', 'absence', 'career', 'stat', 'admin', 'cases', 'stats', 'report'].map(n => [`./js/${n}.js`, `./js/${n}.js${v}`])) }) });
   add('text/javascript', { src: 'js/roster.js' + v }); add('text/javascript', { src: 'js/rules.js' + v }); add('module', { src: 'js/main.js' + v }); }
 </script>
 </body>
