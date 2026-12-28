@@ -1,5 +1,5 @@
 // 통계. 학교 자료를 5명 이상 묶은 숫자(data/school.json, cube.json)를 그래프로 보여 준다. 신고 통계(report.js)는 관리자만 본다.
-import { $, E, N, box, bars, table } from './ui.js';
+import { $, E, N, box, bars, table, josa } from './ui.js';
 import * as store from './store.js';
 import { can } from './people.js';
 import { GC, KC, TC, TERM, stack, heat, flow, journey, lines, tree, pairs, curve } from './charts.js';
