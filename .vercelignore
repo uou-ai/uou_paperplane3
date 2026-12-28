@@ -1,0 +1,11 @@
+# Vercel에는 화면 파일만 올린다. 키와 개인 기록은 올리지 않는다
+.env
+.env.*
+private/
+raw/
+node_modules/
+tools/
+test/
+server/
+*.db*
+*.pdf
